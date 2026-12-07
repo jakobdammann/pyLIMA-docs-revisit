@@ -1032,7 +1032,7 @@ if __name__ == '__main__':
     ##################################################
     ### Create Anomaly Map
     start = timeit.default_timer()
-    anomaly_map = anomaly_detector.create_map_with_rejection_sampling()
+    anomaly_map = anomaly_detector.create_map_with_rejection_sampling(logq_limits=(-4,-2))
     end = timeit.default_timer()
     print(f'Elapsed time during Rejection Sampling: {end - start:.2f}s')
 
@@ -1041,7 +1041,7 @@ if __name__ == '__main__':
     norm = colors.LogNorm(clip=True)
     anomaly_plot = PlanetAnomalyPlot(anomaly_map, anomaly_detector, norm=norm)
     fig_overview = anomaly_plot.plot_map(show=False)
-    plt.savefig("my_project/graphics/corner_xylogq0.png", dpi=150)
+    plt.savefig("my_project/graphics/rjs_map_xy.png", dpi=150)
 
     # corner plot
     samples = anomaly_map.map_as_distribution
@@ -1052,17 +1052,32 @@ if __name__ == '__main__':
     fig = corner.corner(
         data,
         labels=[r"$x\ [\theta_E]$", r"$y\ [\theta_E]$", r"$\log_{10} q$"],
-        range=[(-2, 2), (-2, 2), (-5, -1)],
-        bins=40,
+        range=[(-2, 2),  (-2, 2), (-5, -2)],
+        bins=60,
         plot_datapoints=False,
         plot_density=True,
         fill_contours=True,
     )
+    fig.savefig("my_project/graphics/rjs_corner_xylogq.png", dpi=150)
 
-    fig.savefig("my_project/graphics/corner_xylogq.png", dpi=150)
+    x_samples = samples[:,0]
+    y_samples = samples[:,1]
+    # Convert samples from x,y to s,alpha
+    s_samples = np.hypot(x_samples, y_samples)
+    alpha_samples = np.arctan2(x_samples, y_samples) + np.pi/2
+    # wrap alpha around
+    alpha_samples = np.mod(alpha_samples, 2*np.pi)
+    sa_samples = np.stack((s_samples, alpha_samples), axis=-1)
 
-    from matplotlib.colors import LogNorm
-    plt.figure()
-    plt.hist2d(samples[:, 0], samples[:, 1], bins=40, norm=LogNorm(clip=True), cmap="turbo")
-    plt.colorbar(label="counts")
-    plt.savefig("my_project/graphics/corner_xylogq1.png", dpi=150)
+    slogq_data  = np.column_stack([s_samples, samples[:, 2]])
+
+    fig = corner.corner(
+            slogq_data,
+            labels=[r"$s\ [\theta_E]$", r"$y\ [\theta_E]$", r"$\log_{10} q$"],
+            range=[(0, 2), (-5, -2)],
+            bins=60,
+            plot_datapoints=False,
+            plot_density=True,
+            fill_contours=True,
+        )
+    fig.savefig("my_project/graphics/rjs_corner_slogq.png", dpi=150)
